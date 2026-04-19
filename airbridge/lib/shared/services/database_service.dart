@@ -51,7 +51,8 @@ class DatabaseService {
     ''');
   }
 
-  static Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+  static Future<void> _onUpgrade(
+      Database db, int oldVersion, int newVersion) async {
     // Handle future migrations here
   }
 
@@ -76,7 +77,8 @@ class DatabaseService {
     return maps.map((map) => TransferRecord.fromMap(map)).toList();
   }
 
-  static Future<List<TransferRecord>> getTransfersByStatus(TransferStatus status) async {
+  static Future<List<TransferRecord>> getTransfersByStatus(
+      TransferStatus status) async {
     final db = await database;
     final maps = await db.query(
       'transfers',
@@ -87,7 +89,8 @@ class DatabaseService {
     return maps.map((map) => TransferRecord.fromMap(map)).toList();
   }
 
-  static Future<List<TransferRecord>> getTransfersByDirection(TransferDirection direction) async {
+  static Future<List<TransferRecord>> getTransfersByDirection(
+      TransferDirection direction) async {
     final db = await database;
     final maps = await db.query(
       'transfers',
@@ -129,9 +132,12 @@ class DatabaseService {
     int? transferDurationMs,
   }) async {
     final db = await database;
-    final updates = <String, dynamic>{'status': status.toString().split('.').last};
+    final updates = <String, dynamic>{
+      'status': status.toString().split('.').last
+    };
     if (errorMessage != null) updates['errorMessage'] = errorMessage;
-    if (transferDurationMs != null) updates['transferDurationMs'] = transferDurationMs;
+    if (transferDurationMs != null)
+      updates['transferDurationMs'] = transferDurationMs;
 
     await db.update(
       'transfers',
@@ -192,5 +198,14 @@ class DatabaseService {
       await _database!.close();
       _database = null;
     }
+  }
+
+  // Alias methods for history screen compatibility
+  static Future<List<TransferRecord>> getTransferHistory() async {
+    return getAllTransfers();
+  }
+
+  static Future<void> clearHistory() async {
+    return deleteAllTransfers();
   }
 }

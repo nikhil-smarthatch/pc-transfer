@@ -35,7 +35,10 @@ class ReceiveScreen extends ConsumerWidget {
                   height: 160,
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
-                      colors: [AppColors.receiveAccent, AppColors.receiveAccent.withOpacity(0.7)],
+                      colors: [
+                        AppColors.receiveAccent,
+                        AppColors.receiveAccent.withOpacity(0.7)
+                      ],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
@@ -121,7 +124,8 @@ class ReceiveScreen extends ConsumerWidget {
                         ),
                         error: (_, __) => Text(
                           'Unable to load save path',
-                          style: theme.textTheme.bodySmall?.copyWith(color: Colors.red),
+                          style: theme.textTheme.bodySmall
+                              ?.copyWith(color: Colors.red),
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -146,7 +150,8 @@ class ReceiveScreen extends ConsumerWidget {
                   decoration: BoxDecoration(
                     color: AppColors.primary.withOpacity(0.05),
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppColors.primary.withOpacity(0.2)),
+                    border:
+                        Border.all(color: AppColors.primary.withOpacity(0.2)),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -169,10 +174,14 @@ class ReceiveScreen extends ConsumerWidget {
                         ],
                       ),
                       const SizedBox(height: 12),
-                      _buildInstructionStep('1. Make sure both devices are on the same WiFi network'),
-                      _buildInstructionStep('2. Tap the Scan QR button above'),
-                      _buildInstructionStep('3. Point your camera at the sender\'s QR code'),
-                      _buildInstructionStep('4. Wait for the transfer to complete'),
+                      _buildInstructionStep(context,
+                          '1. Make sure both devices are on the same WiFi network'),
+                      _buildInstructionStep(
+                          context, '2. Tap the Scan QR button above'),
+                      _buildInstructionStep(context,
+                          '3. Point your camera at the sender\'s QR code'),
+                      _buildInstructionStep(
+                          context, '4. Wait for the transfer to complete'),
                     ],
                   ),
                 ),
@@ -196,7 +205,7 @@ class ReceiveScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildInstructionStep(String text) {
+  Widget _buildInstructionStep(BuildContext context, String text) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(

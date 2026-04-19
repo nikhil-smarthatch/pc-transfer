@@ -6,6 +6,7 @@ import '../features/send/qr_display_screen.dart';
 import '../features/send/transfer_progress_screen.dart';
 import '../features/receive/receive_screen.dart';
 import '../features/receive/scan_qr_screen.dart';
+import '../features/receive/file_list_screen.dart';
 import '../features/receive/receive_progress_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/history/history_screen.dart';
@@ -120,6 +121,28 @@ final router = GoRouter(
           );
         },
       ),
+    ),
+    GoRoute(
+      path: '/receive/files',
+      name: 'file-list',
+      pageBuilder: (context, state) {
+        final extra = state.extra as Map<String, dynamic>?;
+        return CustomTransitionPage(
+          child: FileListScreen(
+            connectionInfo: extra?['connectionInfo'],
+            fileList: extra?['fileList'] ?? [],
+          ),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            return SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0, 1),
+                end: Offset.zero,
+              ).animate(animation),
+              child: child,
+            );
+          },
+        );
+      },
     ),
     GoRoute(
       path: '/receive/progress',

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:file_picker/file_picker.dart';
+import 'package:file_picker/file_picker.dart' hide FileType;
 import '../../core/theme.dart';
 import '../../core/constants.dart';
 import '../../shared/models/transfer_file.dart';
@@ -51,8 +51,10 @@ class _SendScreenState extends ConsumerState<SendScreen> {
     setState(() => isLoading = true);
 
     try {
-      await ref.read(transferServerProvider.notifier).startServer(selectedFiles);
-      
+      await ref
+          .read(transferServerProvider.notifier)
+          .startServer(selectedFiles);
+
       final state = ref.read(transferServerProvider);
       if (state.error != null) {
         if (mounted) {
@@ -270,7 +272,9 @@ class _SendScreenState extends ConsumerState<SendScreen> {
                 Expanded(
                   flex: 2,
                   child: ElevatedButton.icon(
-                    onPressed: selectedFiles.isEmpty || isLoading ? null : _startTransfer,
+                    onPressed: selectedFiles.isEmpty || isLoading
+                        ? null
+                        : _startTransfer,
                     icon: isLoading
                         ? const SizedBox(
                             width: 20,

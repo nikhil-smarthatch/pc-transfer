@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'core/router.dart';
 import 'core/theme.dart';
 import 'shared/services/storage_service.dart';
@@ -8,11 +7,11 @@ import 'shared/services/database_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  
+
   // Initialize services
   await StorageService.initialize();
   await DatabaseService.database;
-  
+
   runApp(
     const ProviderScope(
       child: AirBridgeApp(),

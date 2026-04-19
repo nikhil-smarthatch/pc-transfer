@@ -8,11 +8,13 @@ import '../services/transfer_server.dart';
 import '../services/database_service.dart';
 import '../services/storage_service.dart';
 
-final transferServerProvider = StateNotifierProvider<TransferServerNotifier, TransferServerState>((ref) {
+final transferServerProvider =
+    StateNotifierProvider<TransferServerNotifier, TransferServerState>((ref) {
   return TransferServerNotifier();
 });
 
-final transferClientProvider = StateNotifierProvider<TransferClientNotifier, TransferClientState>((ref) {
+final transferClientProvider =
+    StateNotifierProvider<TransferClientNotifier, TransferClientState>((ref) {
   return TransferClientNotifier();
 });
 
@@ -28,6 +30,9 @@ class TransferServerState {
   final String? error;
   final int currentFileIndex;
   final String? connectedDevice;
+  final bool hasConnectionRequest;
+  final String? pendingDeviceName;
+  final bool isConnectionApproved;
 
   const TransferServerState({
     this.isRunning = false,
@@ -40,6 +45,9 @@ class TransferServerState {
     this.error,
     this.currentFileIndex = 0,
     this.connectedDevice,
+    this.hasConnectionRequest = false,
+    this.pendingDeviceName,
+    this.isConnectionApproved = false,
   });
 
   TransferServerState copyWith({
@@ -53,6 +61,9 @@ class TransferServerState {
     String? error,
     int? currentFileIndex,
     String? connectedDevice,
+    bool? hasConnectionRequest,
+    String? pendingDeviceName,
+    bool? isConnectionApproved,
   }) {
     return TransferServerState(
       isRunning: isRunning ?? this.isRunning,
@@ -65,6 +76,9 @@ class TransferServerState {
       error: error,
       currentFileIndex: currentFileIndex ?? this.currentFileIndex,
       connectedDevice: connectedDevice ?? this.connectedDevice,
+      hasConnectionRequest: hasConnectionRequest ?? this.hasConnectionRequest,
+      pendingDeviceName: pendingDeviceName ?? this.pendingDeviceName,
+      isConnectionApproved: isConnectionApproved ?? this.isConnectionApproved,
     );
   }
 
@@ -93,7 +107,8 @@ class TransferServerNotifier extends StateNotifier<TransferServerState> {
     try {
       final ip = await Utils.getLocalIpAddress();
       if (ip == null) {
-        throw Exception('Could not determine local IP address. Make sure you are connected to WiFi.');
+        throw Exception(
+            'Could not determine local IP address. Make sure you are connected to WiFi.');
       }
 
       final port = await Utils.findFreePort();
@@ -108,6 +123,8 @@ class TransferServerNotifier extends StateNotifier<TransferServerState> {
         onComplete: _onComplete,
         onError: _onError,
         onCancelled: _onCancelled,
+        onConnectionRequest: _onConnectionRequest,
+        onConnectionResponse: _onConnectionResponse,
       );
 
       await _server!.start();
@@ -142,7 +159,7 @@ class TransferServerNotifier extends StateNotifier<TransferServerState> {
 
   void _onComplete(String fileId) async {
     final file = state.files.firstWhere((f) => f.id == fileId);
-    
+
     // Save to history
     final record = TransferRecord.fromTransferFile(
       file,
@@ -183,6 +200,25 @@ class TransferServerNotifier extends StateNotifier<TransferServerState> {
 
   void setConnectedDevice(String deviceName) {
     state = state.copyWith(connectedDevice: deviceName);
+  }
+
+  void _onConnectionRequest(String deviceName) {
+    state = state.copyWith(
+      hasConnectionRequest: true,
+      pendingDeviceName: deviceName,
+    );
+  }
+
+  void _onConnectionResponse(bool approved) {
+    state = state.copyWith(
+      hasConnectionRequest: false,
+      isConnectionApproved: approved,
+      connectedDevice: approved ? state.pendingDeviceName : null,
+    );
+  }
+
+  void approveConnection(bool approved) {
+    _server?.approveConnection(approved);
   }
 
   @override
@@ -287,11 +323,12 @@ class TransferClientNotifier extends StateNotifier<TransferClientState> {
 
       final success = await _client!.handshake();
       if (!success) {
-        throw Exception('Handshake failed. Invalid token or server not reachable.');
+        throw Exception(
+            'Handshake failed. Invalid token or server not reachable.');
       }
 
       final files = await _client!.getFileList();
-      
+
       state = state.copyWith(
         isConnecting: false,
         fileList: files,

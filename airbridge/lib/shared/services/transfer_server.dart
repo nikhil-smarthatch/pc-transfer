@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import '../../core/constants.dart';
 import '../../core/utils.dart';
 import '../models/transfer_file.dart';
+import '../models/connection_info.dart';
 
 class TransferServer {
   HttpServer? _server;
@@ -15,11 +16,18 @@ class TransferServer {
   final Function(String fileId) onComplete;
   final Function(String fileId, String error) onError;
   final Function() onCancelled;
+  final Function(String deviceName)? onConnectionRequest;
+  final Function(bool approved)? onConnectionResponse;
 
   bool _isRunning = false;
   bool _isCancelled = false;
   int _currentFileIndex = 0;
   HttpResponse? _currentResponse;
+
+  // Connection approval state
+  bool _isConnectionApproved = false;
+  String? _pendingDeviceName;
+  Completer<bool>? _approvalCompleter;
 
   TransferServer({
     required this.token,
@@ -29,6 +37,8 @@ class TransferServer {
     required this.onComplete,
     required this.onError,
     required this.onCancelled,
+    this.onConnectionRequest,
+    this.onConnectionResponse,
   });
 
   bool get isRunning => _isRunning;
@@ -52,7 +62,7 @@ class TransferServer {
   Future<void> stop() async {
     _isCancelled = true;
     _isRunning = false;
-    
+
     // Close current response if any
     _currentResponse?.close();
     _currentResponse = null;
@@ -68,8 +78,10 @@ class TransferServer {
     try {
       // Add CORS headers
       response.headers.add('Access-Control-Allow-Origin', '*');
-      response.headers.add('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-      response.headers.add('Access-Control-Allow-Headers', 'Content-Type, X-Token, X-File-Name, X-File-Size, X-File-Count, X-File-Index');
+      response.headers
+          .add('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+      response.headers.add('Access-Control-Allow-Headers',
+          'Content-Type, X-Token, X-File-Name, X-File-Size, X-File-Count, X-File-Index');
 
       if (request.method == 'OPTIONS') {
         response.statusCode = 200;
@@ -82,6 +94,9 @@ class TransferServer {
       switch (path) {
         case '/health':
           await _handleHealthCheck(request, response);
+          break;
+        case '/connect':
+          await _handleConnect(request, response);
           break;
         case '/handshake':
           await _handleHandshake(request, response);
@@ -109,7 +124,8 @@ class TransferServer {
     }
   }
 
-  Future<void> _handleHealthCheck(HttpRequest request, HttpResponse response) async {
+  Future<void> _handleHealthCheck(
+      HttpRequest request, HttpResponse response) async {
     response.statusCode = 200;
     response.headers.contentType = ContentType.json;
     response.write(jsonEncode({
@@ -120,12 +136,92 @@ class TransferServer {
     await response.close();
   }
 
-  Future<void> _handleHandshake(HttpRequest request, HttpResponse response) async {
+  Future<void> _handleConnect(
+      HttpRequest request, HttpResponse response) async {
     final requestToken = request.headers.value('X-Token');
-    
+    final deviceName =
+        request.headers.value('X-Device-Name') ?? 'Unknown Device';
+
     if (requestToken != token) {
       response.statusCode = 401;
       response.write(jsonEncode({'error': 'Invalid token'}));
+      await response.close();
+      return;
+    }
+
+    // Check if already approved
+    if (_isConnectionApproved) {
+      response.statusCode = 200;
+      response.headers.contentType = ContentType.json;
+      response.write(jsonEncode({
+        'success': true,
+        'approved': true,
+        'files': files
+            .map((f) => {
+                  'id': f.id,
+                  'name': f.name,
+                  'size': f.size,
+                  'type': f.fileType.toString().split('.').last,
+                })
+            .toList(),
+      }));
+      await response.close();
+      return;
+    }
+
+    // New connection request - notify UI
+    _pendingDeviceName = deviceName;
+    onConnectionRequest?.call(deviceName);
+
+    // Wait for approval
+    _approvalCompleter = Completer<bool>();
+    final approved = await _approvalCompleter!.future;
+
+    if (approved) {
+      _isConnectionApproved = true;
+      response.statusCode = 200;
+      response.headers.contentType = ContentType.json;
+      response.write(jsonEncode({
+        'success': true,
+        'approved': true,
+        'files': files
+            .map((f) => {
+                  'id': f.id,
+                  'name': f.name,
+                  'size': f.size,
+                  'type': f.fileType.toString().split('.').last,
+                })
+            .toList(),
+      }));
+    } else {
+      response.statusCode = 403;
+      response.write(jsonEncode({'error': 'Connection denied by sender'}));
+    }
+    await response.close();
+  }
+
+  // Called by UI to approve/deny connection
+  void approveConnection(bool approved) {
+    if (_approvalCompleter != null && !_approvalCompleter!.isCompleted) {
+      _approvalCompleter!.complete(approved);
+      onConnectionResponse?.call(approved);
+    }
+  }
+
+  Future<void> _handleHandshake(
+      HttpRequest request, HttpResponse response) async {
+    final requestToken = request.headers.value('X-Token');
+
+    if (requestToken != token) {
+      response.statusCode = 401;
+      response.write(jsonEncode({'error': 'Invalid token'}));
+      await response.close();
+      return;
+    }
+
+    if (!_isConnectionApproved) {
+      response.statusCode = 403;
+      response.write(jsonEncode({'error': 'Connection not approved'}));
       await response.close();
       return;
     }
@@ -134,19 +230,22 @@ class TransferServer {
     response.headers.contentType = ContentType.json;
     response.write(jsonEncode({
       'success': true,
-      'files': files.map((f) => {
-        'id': f.id,
-        'name': f.name,
-        'size': f.size,
-        'type': f.fileType.toString().split('.').last,
-      }).toList(),
+      'files': files
+          .map((f) => {
+                'id': f.id,
+                'name': f.name,
+                'size': f.size,
+                'type': f.fileType.toString().split('.').last,
+              })
+          .toList(),
     }));
     await response.close();
   }
 
-  Future<void> _handleFilesList(HttpRequest request, HttpResponse response) async {
+  Future<void> _handleFilesList(
+      HttpRequest request, HttpResponse response) async {
     final requestToken = request.headers.value('X-Token');
-    
+
     if (requestToken != token) {
       response.statusCode = 401;
       response.write(jsonEncode({'error': 'Invalid token'}));
@@ -171,8 +270,10 @@ class TransferServer {
     }
 
     final requestToken = request.headers.value('X-Token');
-    final fileIndex = int.tryParse(request.headers.value('X-File-Index') ?? '0') ?? 0;
-    final fileCount = int.tryParse(request.headers.value('X-File-Count') ?? '1') ?? 1;
+    final fileIndex =
+        int.tryParse(request.headers.value('X-File-Index') ?? '0') ?? 0;
+    final fileCount =
+        int.tryParse(request.headers.value('X-File-Count') ?? '1') ?? 1;
 
     if (requestToken != token) {
       response.statusCode = 401;
@@ -208,9 +309,9 @@ class TransferServer {
 
         response.add(chunk);
         bytesSent += chunk.length;
-        
+
         onProgress(file.id, bytesSent);
-        
+
         // Flush periodically to avoid memory buildup
         if (bytesSent % (256 * 1024) == 0) {
           await response.flush();
@@ -218,7 +319,7 @@ class TransferServer {
       }
 
       await response.close();
-      
+
       if (!_isCancelled) {
         onComplete(file.id);
       }
@@ -234,7 +335,7 @@ class TransferServer {
 
   Future<void> _handleCancel(HttpRequest request, HttpResponse response) async {
     final requestToken = request.headers.value('X-Token');
-    
+
     if (requestToken != token) {
       response.statusCode = 401;
       response.write(jsonEncode({'error': 'Invalid token'}));
@@ -244,11 +345,11 @@ class TransferServer {
 
     _isCancelled = true;
     _currentResponse?.close();
-    
+
     response.statusCode = 200;
     response.write(jsonEncode({'success': true}));
     await response.close();
-    
+
     onCancelled();
   }
 }
@@ -327,13 +428,14 @@ class TransferClient {
     final filePath = '$saveDirectory/$uniqueFileName';
 
     _currentFile = File(filePath);
-    
+
     try {
       final uri = connectionInfo.httpUri.replace(path: '/upload');
-      
+
       _client = HttpClient();
-      _client!.connectionTimeout = const Duration(seconds: AppConstants.connectionTimeout);
-      
+      _client!.connectionTimeout =
+          const Duration(seconds: AppConstants.connectionTimeout);
+
       _currentRequest = await _client!.getUrl(uri);
       _currentRequest!.headers.add('X-Token', connectionInfo.token);
       _currentRequest!.headers.add('X-File-Index', fileIndex.toString());
@@ -362,14 +464,14 @@ class TransferClient {
 
       await sink.close();
       _client?.close();
-      
+
       if (!_isCancelled) {
         onComplete(fileId, filePath);
       }
     } catch (e) {
       await _cleanupPartialFile();
       _client?.close();
-      
+
       if (!_isCancelled) {
         onError(fileId, e.toString());
       }
@@ -381,7 +483,7 @@ class TransferClient {
     _isCancelled = true;
     _currentRequest?.close();
     await _cleanupPartialFile();
-    
+
     // Notify server
     try {
       final uri = connectionInfo.httpUri.replace(path: '/cancel');
@@ -392,7 +494,7 @@ class TransferClient {
     } catch (e) {
       // Ignore errors during cancellation
     }
-    
+
     onCancelled();
   }
 

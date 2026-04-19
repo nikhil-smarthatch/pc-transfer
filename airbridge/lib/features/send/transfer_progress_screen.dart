@@ -19,10 +19,12 @@ class TransferProgressScreen extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<TransferProgressScreen> createState() => _TransferProgressScreenState();
+  ConsumerState<TransferProgressScreen> createState() =>
+      _TransferProgressScreenState();
 }
 
-class _TransferProgressScreenState extends ConsumerState<TransferProgressScreen> {
+class _TransferProgressScreenState
+    extends ConsumerState<TransferProgressScreen> {
   Timer? _timer;
   int _startTime = 0;
   double _speed = 0;
@@ -32,13 +34,15 @@ class _TransferProgressScreenState extends ConsumerState<TransferProgressScreen>
   void initState() {
     super.initState();
     _startTime = DateTime.now().millisecondsSinceEpoch;
-    
+
     // Calculate speed
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       final state = ref.read(transferServerProvider);
-      final currentBytes = state.fileProgress.values.fold<int>(0, (a, b) => a + b);
-      final elapsed = (DateTime.now().millisecondsSinceEpoch - _startTime) / 1000;
-      
+      final currentBytes =
+          state.fileProgress.values.fold<int>(0, (a, b) => a + b);
+      final elapsed =
+          (DateTime.now().millisecondsSinceEpoch - _startTime) / 1000;
+
       if (elapsed > 0) {
         setState(() {
           _speed = (currentBytes - _lastBytes).toDouble();
@@ -59,7 +63,8 @@ class _TransferProgressScreenState extends ConsumerState<TransferProgressScreen>
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Cancel Transfer?'),
-        content: const Text('This will stop the current transfer. Are you sure?'),
+        content:
+            const Text('This will stop the current transfer. Are you sure?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
@@ -125,7 +130,7 @@ class _TransferProgressScreenState extends ConsumerState<TransferProgressScreen>
                   valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
                 ),
                 const SizedBox(height: 32),
-                
+
                 // Progress text
                 Text(
                   state.formattedProgress,
@@ -136,13 +141,13 @@ class _TransferProgressScreenState extends ConsumerState<TransferProgressScreen>
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  '${state.currentFileIndex + 1} of ${state.totalFiles} files',
+                  '${state.currentFileIndex + 1} of ${state.files.length} files',
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.onSurface.withOpacity(0.6),
                   ),
                 ),
                 const SizedBox(height: 32),
-                
+
                 // Speed and ETA
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -160,7 +165,7 @@ class _TransferProgressScreenState extends ConsumerState<TransferProgressScreen>
                   ],
                 ),
                 const SizedBox(height: 32),
-                
+
                 // Current file
                 Container(
                   padding: const EdgeInsets.all(16),
@@ -183,7 +188,8 @@ class _TransferProgressScreenState extends ConsumerState<TransferProgressScreen>
                         Row(
                           children: [
                             Icon(
-                              _getFileIcon(state.files[state.currentFileIndex].fileType),
+                              _getFileIcon(
+                                  state.files[state.currentFileIndex].fileType),
                               color: AppColors.primary,
                             ),
                             const SizedBox(width: 12),
@@ -211,9 +217,9 @@ class _TransferProgressScreenState extends ConsumerState<TransferProgressScreen>
                     ],
                   ),
                 ),
-                
+
                 const Spacer(),
-                
+
                 // Cancel button
                 SizedBox(
                   width: double.infinity,
@@ -359,15 +365,16 @@ class _TransferProgressScreenState extends ConsumerState<TransferProgressScreen>
           Text(
             label,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
-            ),
+                  color:
+                      Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+                ),
           ),
           const SizedBox(height: 4),
           Text(
             value,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              fontWeight: FontWeight.w600,
-            ),
+                  fontWeight: FontWeight.w600,
+                ),
           ),
         ],
       ),

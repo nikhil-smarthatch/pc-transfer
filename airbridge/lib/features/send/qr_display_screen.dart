@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../../core/theme.dart';
 import '../../core/utils.dart';
+import '../../core/constants.dart';
 import '../../shared/models/transfer_file.dart';
 import '../../shared/providers/transfer_provider.dart';
 import '../../shared/providers/settings_provider.dart';
@@ -31,8 +32,6 @@ class _QrDisplayScreenState extends ConsumerState<QrDisplayScreen>
     with SingleTickerProviderStateMixin {
   late AnimationController _pulseController;
   late Animation<double> _pulseAnimation;
-  Timer? _statusCheckTimer;
-  bool _receiverConnected = false;
 
   @override
   void initState() {
@@ -45,29 +44,80 @@ class _QrDisplayScreenState extends ConsumerState<QrDisplayScreen>
     _pulseAnimation = Tween<double>(begin: 1.0, end: 1.05).animate(
       CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
     );
+  }
 
-    // Check for receiver connection
-    _statusCheckTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      final state = ref.read(transferServerProvider);
-      if (state.status == TransferStatus.inProgress && !_receiverConnected) {
-        setState(() => _receiverConnected = true);
-        _statusCheckTimer?.cancel();
-        
-        // Navigate to progress screen
-        if (mounted) {
-          context.pushReplacement('/send/progress', extra: {
-            'files': widget.files,
-            'serverInfo': {'ip': widget.ip, 'port': widget.port, 'token': widget.token},
-          });
-        }
-      }
-    });
+  void _showConnectionRequest(String deviceName) {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        title: Row(
+          children: [
+            Icon(Icons.devices, color: AppColors.primary),
+            const SizedBox(width: 8),
+            const Text('Connection Request'),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '"$deviceName" wants to connect and receive files.',
+              style: Theme.of(context).textTheme.bodyLarge,
+            ),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.grey.shade100,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.folder, color: AppColors.primary),
+                  const SizedBox(width: 8),
+                  Text('${widget.files.length} files to send'),
+                ],
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              ref
+                  .read(transferServerProvider.notifier)
+                  .approveConnection(false);
+              Navigator.of(context).pop();
+            },
+            child: const Text('Deny'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              ref.read(transferServerProvider.notifier).approveConnection(true);
+              Navigator.of(context).pop();
+              // Navigate to progress screen after approval
+              if (mounted) {
+                context.pushReplacement('/send/progress', extra: {
+                  'files': widget.files,
+                  'serverInfo': {
+                    'ip': widget.ip,
+                    'port': widget.port,
+                    'token': widget.token
+                  },
+                });
+              }
+            },
+            child: const Text('Approve'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
   void dispose() {
     _pulseController.dispose();
-    _statusCheckTimer?.cancel();
     super.dispose();
   }
 
@@ -75,7 +125,16 @@ class _QrDisplayScreenState extends ConsumerState<QrDisplayScreen>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final deviceNameAsync = ref.watch(deviceNameProvider);
-    
+
+    // Watch for connection requests
+    ref.listen(transferServerProvider, (previous, current) {
+      if (current.hasConnectionRequest &&
+          current.pendingDeviceName != null &&
+          current.pendingDeviceName != previous?.pendingDeviceName) {
+        _showConnectionRequest(current.pendingDeviceName!);
+      }
+    });
+
     final qrData = Utils.encodeConnectionInfo(
       widget.ip,
       widget.port,
@@ -143,10 +202,11 @@ class _QrDisplayScreenState extends ConsumerState<QrDisplayScreen>
                     },
                   ),
                   const SizedBox(height: 32),
-                  
+
                   // Status indicator
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                     decoration: BoxDecoration(
                       color: AppColors.primary.withOpacity(0.1),
                       borderRadius: BorderRadius.circular(20),
@@ -159,7 +219,8 @@ class _QrDisplayScreenState extends ConsumerState<QrDisplayScreen>
                           height: 12,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                                AppColors.primary),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -174,7 +235,7 @@ class _QrDisplayScreenState extends ConsumerState<QrDisplayScreen>
                     ),
                   ),
                   const SizedBox(height: 24),
-                  
+
                   // Instructions
                   Text(
                     'Scan this QR code with another device\nto receive these files',
@@ -184,7 +245,7 @@ class _QrDisplayScreenState extends ConsumerState<QrDisplayScreen>
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 32),
-                  
+
                   // Connection details
                   Container(
                     padding: const EdgeInsets.all(16),
@@ -204,7 +265,7 @@ class _QrDisplayScreenState extends ConsumerState<QrDisplayScreen>
                     ),
                   ),
                   const SizedBox(height: 24),
-                  
+
                   // Files summary
                   Container(
                     padding: const EdgeInsets.all(16),
@@ -233,7 +294,8 @@ class _QrDisplayScreenState extends ConsumerState<QrDisplayScreen>
                               Text(
                                 _formatTotalSize(),
                                 style: theme.textTheme.bodySmall?.copyWith(
-                                  color: theme.colorScheme.onSurface.withOpacity(0.6),
+                                  color: theme.colorScheme.onSurface
+                                      .withOpacity(0.6),
                                 ),
                               ),
                             ],
