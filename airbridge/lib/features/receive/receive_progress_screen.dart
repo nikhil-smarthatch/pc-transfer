@@ -17,7 +17,8 @@ class ReceiveProgressScreen extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<ReceiveProgressScreen> createState() => _ReceiveProgressScreenState();
+  ConsumerState<ReceiveProgressScreen> createState() =>
+      _ReceiveProgressScreenState();
 }
 
 class _ReceiveProgressScreenState extends ConsumerState<ReceiveProgressScreen> {
@@ -36,8 +37,9 @@ class _ReceiveProgressScreenState extends ConsumerState<ReceiveProgressScreen> {
     // Calculate speed
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       final state = ref.read(transferClientProvider);
-      final currentBytes = state.fileProgress.values.fold<int>(0, (a, b) => a + b);
-      
+      final currentBytes =
+          state.fileProgress.values.fold<int>(0, (a, b) => a + b);
+
       setState(() {
         _speed = (currentBytes - _lastBytes).toDouble();
         _lastBytes = currentBytes;
@@ -51,9 +53,9 @@ class _ReceiveProgressScreenState extends ConsumerState<ReceiveProgressScreen> {
     }
 
     final info = ConnectionInfo.fromJson(widget.connectionInfo!);
-    
+
     await ref.read(transferClientProvider.notifier).connect(info);
-    
+
     final state = ref.read(transferClientProvider);
     if (state.error == null && state.fileList != null) {
       setState(() => _hasStarted = true);
@@ -73,7 +75,8 @@ class _ReceiveProgressScreenState extends ConsumerState<ReceiveProgressScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Cancel Transfer?'),
-        content: const Text('This will stop receiving files. Already received files will be kept.'),
+        content: const Text(
+            'This will stop receiving files. Already received files will be kept.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
@@ -149,7 +152,8 @@ class _ReceiveProgressScreenState extends ConsumerState<ReceiveProgressScreen> {
                   decoration: BoxDecoration(
                     color: AppColors.receiveAccent.withOpacity(0.1),
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppColors.receiveAccent.withOpacity(0.3)),
+                    border: Border.all(
+                        color: AppColors.receiveAccent.withOpacity(0.3)),
                   ),
                   child: Row(
                     children: [
@@ -165,11 +169,13 @@ class _ReceiveProgressScreenState extends ConsumerState<ReceiveProgressScreen> {
                             Text(
                               'From',
                               style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurface.withOpacity(0.6),
+                                color: theme.colorScheme.onSurface
+                                    .withOpacity(0.6),
                               ),
                             ),
                             Text(
-                              widget.connectionInfo?['device'] ?? 'Unknown Device',
+                              widget.connectionInfo?['device'] ??
+                                  'Unknown Device',
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 fontWeight: FontWeight.w600,
                               ),
@@ -187,7 +193,8 @@ class _ReceiveProgressScreenState extends ConsumerState<ReceiveProgressScreen> {
                   value: state.totalProgress,
                   strokeWidth: 8,
                   backgroundColor: theme.colorScheme.surface,
-                  valueColor: AlwaysStoppedAnimation<Color>(AppColors.receiveAccent),
+                  valueColor:
+                      AlwaysStoppedAnimation<Color>(AppColors.receiveAccent),
                 ),
                 const SizedBox(height: 32),
 
@@ -227,7 +234,8 @@ class _ReceiveProgressScreenState extends ConsumerState<ReceiveProgressScreen> {
                 const SizedBox(height: 32),
 
                 // Current file
-                if (state.fileList != null && state.currentFileIndex < state.fileList!.length)
+                if (state.fileList != null &&
+                    state.currentFileIndex < state.fileList!.length)
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
@@ -248,7 +256,9 @@ class _ReceiveProgressScreenState extends ConsumerState<ReceiveProgressScreen> {
                         Row(
                           children: [
                             Icon(
-                              _getFileIcon((state.fileList![state.currentFileIndex]['name'] as String).fileType),
+                              _getFileIcon(getFileTypeFromExtension(
+                                  state.fileList![state.currentFileIndex]
+                                      ['name'] as String)),
                               color: AppColors.receiveAccent,
                             ),
                             const SizedBox(width: 12),
@@ -257,7 +267,8 @@ class _ReceiveProgressScreenState extends ConsumerState<ReceiveProgressScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    state.fileList![state.currentFileIndex]['name'] as String,
+                                    state.fileList![state.currentFileIndex]
+                                        ['name'] as String,
                                     style: theme.textTheme.bodyMedium?.copyWith(
                                       fontWeight: FontWeight.w600,
                                     ),
@@ -510,15 +521,16 @@ class _ReceiveProgressScreenState extends ConsumerState<ReceiveProgressScreen> {
           Text(
             label,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
-            ),
+                  color:
+                      Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+                ),
           ),
           const SizedBox(height: 4),
           Text(
             value,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              fontWeight: FontWeight.w600,
-            ),
+                  fontWeight: FontWeight.w600,
+                ),
           ),
         ],
       ),
@@ -550,7 +562,8 @@ class _ReceiveProgressScreenState extends ConsumerState<ReceiveProgressScreen> {
   }
 
   String _formatFileProgress(TransferClientState state) {
-    if (state.fileList == null || state.currentFileIndex >= state.fileList!.length) {
+    if (state.fileList == null ||
+        state.currentFileIndex >= state.fileList!.length) {
       return '0 B';
     }
     final fileId = state.fileList![state.currentFileIndex]['id'] as String;

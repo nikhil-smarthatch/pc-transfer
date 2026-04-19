@@ -33,6 +33,7 @@ class TransferServerState {
   final bool hasConnectionRequest;
   final String? pendingDeviceName;
   final bool isConnectionApproved;
+  final Set<String> completedFiles; // Track completed file IDs
 
   const TransferServerState({
     this.isRunning = false,
@@ -48,6 +49,7 @@ class TransferServerState {
     this.hasConnectionRequest = false,
     this.pendingDeviceName,
     this.isConnectionApproved = false,
+    this.completedFiles = const {},
   });
 
   TransferServerState copyWith({
@@ -64,6 +66,7 @@ class TransferServerState {
     bool? hasConnectionRequest,
     String? pendingDeviceName,
     bool? isConnectionApproved,
+    Set<String>? completedFiles,
   }) {
     return TransferServerState(
       isRunning: isRunning ?? this.isRunning,
@@ -79,6 +82,7 @@ class TransferServerState {
       hasConnectionRequest: hasConnectionRequest ?? this.hasConnectionRequest,
       pendingDeviceName: pendingDeviceName ?? this.pendingDeviceName,
       isConnectionApproved: isConnectionApproved ?? this.isConnectionApproved,
+      completedFiles: completedFiles ?? this.completedFiles,
     );
   }
 
@@ -113,7 +117,6 @@ class TransferServerNotifier extends StateNotifier<TransferServerState> {
 
       final port = await Utils.findFreePort();
       final token = Utils.generateToken();
-      final deviceName = await StorageService.getDeviceName();
 
       _server = TransferServer(
         token: token,
@@ -125,6 +128,7 @@ class TransferServerNotifier extends StateNotifier<TransferServerState> {
         onCancelled: _onCancelled,
         onConnectionRequest: _onConnectionRequest,
         onConnectionResponse: _onConnectionResponse,
+        onFileStart: _onFileStart,
       );
 
       await _server!.start();
@@ -157,8 +161,18 @@ class TransferServerNotifier extends StateNotifier<TransferServerState> {
     );
   }
 
+  void _onFileStart(int fileIndex) {
+    state = state.copyWith(
+      currentFileIndex: fileIndex,
+      status: TransferStatus.inProgress,
+    );
+  }
+
   void _onComplete(String fileId) async {
     final file = state.files.firstWhere((f) => f.id == fileId);
+
+    // Add to completed files set
+    final newCompleted = Set<String>.from(state.completedFiles)..add(fileId);
 
     // Save to history
     final record = TransferRecord.fromTransferFile(
@@ -171,14 +185,13 @@ class TransferServerNotifier extends StateNotifier<TransferServerState> {
     await DatabaseService.insertTransfer(record);
 
     // Check if all files completed
-    final allCompleted = state.fileProgress.entries.every((e) {
-      final f = state.files.firstWhere((file) => file.id == e.key);
-      return e.value >= f.size;
-    });
+    final allCompleted = newCompleted.length >= state.files.length;
 
-    if (allCompleted) {
-      state = state.copyWith(status: TransferStatus.completed);
-    }
+    state = state.copyWith(
+      completedFiles: newCompleted,
+      status:
+          allCompleted ? TransferStatus.completed : TransferStatus.inProgress,
+    );
   }
 
   void _onError(String fileId, String error) {
@@ -391,7 +404,7 @@ class TransferClientNotifier extends StateNotifier<TransferClientState> {
         id: DateTime.now().millisecondsSinceEpoch.toString(),
         fileName: file['name'] as String,
         fileSize: file['size'] as int,
-        fileType: (file['name'] as String).fileType,
+        fileType: getFileTypeFromExtension(file['name'] as String),
         direction: TransferDirection.received,
         status: TransferStatus.completed,
         timestamp: DateTime.now(),

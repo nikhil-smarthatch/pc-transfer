@@ -135,9 +135,12 @@ class DatabaseService {
     final updates = <String, dynamic>{
       'status': status.toString().split('.').last
     };
-    if (errorMessage != null) updates['errorMessage'] = errorMessage;
-    if (transferDurationMs != null)
+    if (errorMessage != null) {
+      updates['errorMessage'] = errorMessage;
+    }
+    if (transferDurationMs != null) {
       updates['transferDurationMs'] = transferDurationMs;
+    }
 
     await db.update(
       'transfers',

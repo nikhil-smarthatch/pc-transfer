@@ -20,12 +20,15 @@ class TransferFile {
 
   factory TransferFile.fromPlatformFile(dynamic platformFile) {
     return TransferFile(
-      id: platformFile.identifier ?? DateTime.now().millisecondsSinceEpoch.toString(),
+      id: platformFile.identifier ??
+          DateTime.now().millisecondsSinceEpoch.toString(),
       name: platformFile.name,
       path: platformFile.path ?? '',
       size: platformFile.size,
-      mimeType: platformFile.extension != null ? 'application/${platformFile.extension}' : null,
-      fileType: (platformFile.extension ?? '').fileType,
+      mimeType: platformFile.extension != null
+          ? 'application/${platformFile.extension}'
+          : null,
+      fileType: getFileTypeFromExtension(platformFile.extension),
     );
   }
 
@@ -33,14 +36,14 @@ class TransferFile {
     final file = File(filePath);
     final name = filePath.split('/').last;
     final ext = name.contains('.') ? name.split('.').last : '';
-    
+
     return TransferFile(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
       name: name,
       path: filePath,
       size: file.existsSync() ? file.lengthSync() : 0,
       mimeType: ext.isNotEmpty ? 'application/$ext' : null,
-      fileType: ext.fileType,
+      fileType: getFileTypeFromExtension(ext),
     );
   }
 
@@ -72,7 +75,9 @@ class TransferFile {
   String get formattedSize {
     if (size < 1024) return '$size B';
     if (size < 1024 * 1024) return '${(size / 1024).toStringAsFixed(1)} KB';
-    if (size < 1024 * 1024 * 1024) return '${(size / (1024 * 1024)).toStringAsFixed(1)} MB';
+    if (size < 1024 * 1024 * 1024) {
+      return '${(size / (1024 * 1024)).toStringAsFixed(1)} MB';
+    }
     return '${(size / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
   }
 
@@ -110,5 +115,6 @@ class TransferFile {
   }
 
   @override
-  String toString() => 'TransferFile(name: $name, size: $formattedSize, type: $fileType)';
+  String toString() =>
+      'TransferFile(name: $name, size: $formattedSize, type: $fileType)';
 }

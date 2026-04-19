@@ -30,7 +30,9 @@ class _SendScreenState extends ConsumerState<SendScreen> {
         setState(() {
           for (var file in result.files) {
             final transferFile = TransferFile.fromPlatformFile(file);
-            if (transferFile.exists) {
+            // Check for duplicates - skip if file with same path already exists
+            if (transferFile.exists &&
+                !selectedFiles.any((f) => f.path == transferFile.path)) {
               selectedFiles.add(transferFile);
             }
           }

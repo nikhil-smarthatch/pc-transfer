@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/theme.dart';
@@ -18,7 +17,8 @@ class FileListScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final totalSize = fileList.fold<int>(0, (sum, f) => sum + (f['size'] as int));
+    final totalSize =
+        fileList.fold<int>(0, (sum, f) => sum + (f['size'] as int));
 
     return Scaffold(
       appBar: AppBar(
@@ -47,7 +47,7 @@ class FileListScreen extends StatelessWidget {
                         style: theme.textTheme.bodySmall,
                       ),
                       Text(
-                        connectionInfo.deviceName ?? 'Unknown Device',
+                        connectionInfo.deviceName,
                         style: theme.textTheme.bodyMedium?.copyWith(
                           fontWeight: FontWeight.w600,
                         ),
@@ -56,7 +56,8 @@ class FileListScreen extends StatelessWidget {
                   ),
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
                     color: Colors.green,
                     borderRadius: BorderRadius.circular(12),

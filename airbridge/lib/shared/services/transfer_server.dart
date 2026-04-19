@@ -18,6 +18,8 @@ class TransferServer {
   final Function() onCancelled;
   final Function(String deviceName)? onConnectionRequest;
   final Function(bool approved)? onConnectionResponse;
+  final Function(int fileIndex)?
+      onFileStart; // Called when a new file starts transferring
 
   bool _isRunning = false;
   bool _isCancelled = false;
@@ -39,12 +41,15 @@ class TransferServer {
     required this.onCancelled,
     this.onConnectionRequest,
     this.onConnectionResponse,
+    this.onFileStart,
   });
 
   bool get isRunning => _isRunning;
   bool get isCancelled => _isCancelled;
   int get currentFileIndex => _currentFileIndex;
   int get totalFiles => files.length;
+  String? get pendingDeviceName => _pendingDeviceName;
+  bool get isConnectionApproved => _isConnectionApproved;
 
   Future<void> start() async {
     if (_isRunning) return;
@@ -272,8 +277,6 @@ class TransferServer {
     final requestToken = request.headers.value('X-Token');
     final fileIndex =
         int.tryParse(request.headers.value('X-File-Index') ?? '0') ?? 0;
-    final fileCount =
-        int.tryParse(request.headers.value('X-File-Count') ?? '1') ?? 1;
 
     if (requestToken != token) {
       response.statusCode = 401;
@@ -291,6 +294,9 @@ class TransferServer {
 
     _currentFileIndex = fileIndex;
     final file = files[fileIndex];
+
+    // Notify UI that a new file has started
+    onFileStart?.call(fileIndex);
 
     try {
       response.statusCode = 200;
@@ -475,7 +481,7 @@ class TransferClient {
       if (!_isCancelled) {
         onError(fileId, e.toString());
       }
-      throw e;
+      rethrow;
     }
   }
 

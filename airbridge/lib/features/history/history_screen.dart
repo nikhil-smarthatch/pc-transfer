@@ -1,7 +1,9 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:open_file/open_file.dart';
 import '../../core/theme.dart';
 import '../../core/constants.dart';
 import '../../shared/models/transfer_record.dart';
@@ -27,7 +29,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
 
   IconData _getFileIcon(String fileName) {
     final ext = fileName.split('.').last.toLowerCase();
-    final fileType = ext.fileType;
+    final fileType = getFileTypeFromExtension(ext);
 
     switch (fileType) {
       case FileType.image:
@@ -408,9 +410,28 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             if (record.errorMessage != null)
               _buildDetailRow('Error', record.errorMessage!),
             const SizedBox(height: 16),
+            // Show Open File button for completed received files
+            if (record.status == TransferStatus.completed &&
+                record.direction == TransferDirection.received &&
+                record.savePath != null)
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: () {
+                    _openFile(record.savePath!);
+                    Navigator.pop(context);
+                  },
+                  icon: const Icon(Icons.open_in_new),
+                  label: const Text('Open File'),
+                ),
+              ),
+            if (record.status == TransferStatus.completed &&
+                record.direction == TransferDirection.received &&
+                record.savePath != null)
+              const SizedBox(height: 8),
             SizedBox(
               width: double.infinity,
-              child: ElevatedButton(
+              child: OutlinedButton(
                 onPressed: () => Navigator.pop(context),
                 child: const Text('Close'),
               ),
@@ -419,6 +440,25 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _openFile(String filePath) async {
+    final file = File(filePath);
+    if (!await file.exists()) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('File no longer exists')),
+        );
+      }
+      return;
+    }
+
+    final result = await OpenFile.open(filePath);
+    if (result.type != ResultType.done && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not open file: ${result.message}')),
+      );
+    }
   }
 
   Widget _buildDetailRow(String label, String value) {
